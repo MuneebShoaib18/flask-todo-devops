@@ -2,6 +2,7 @@
 import os
 
 from flask import Flask, jsonify
+from flask_wtf.csrf import CSRFError, CSRFProtect
 from sqlalchemy.engine import URL
 
 from .auth import auth_bp
@@ -25,6 +26,10 @@ def database_url():
 
 def create_app(config=None):
     app = Flask(__name__)
+    # Every change must carry a token that only our own page can read. Without
+    # it, another website could send requests with a logged-in user's cookie.
+    csrf = CSRFProtect()
+    csrf.init_app(app)
     if config is None:
         config = {
             # Signs the session cookie. Every replica must share the same key,
@@ -49,6 +54,9 @@ def create_app(config=None):
     app.register_blueprint(auth_bp, url_prefix="/api")
     app.register_blueprint(tasks_bp, url_prefix="/api")
 
+    app.register_error_handler(
+        CSRFError, json_error(400, "The page is out of date. Reload it and try again")
+    )
     for code, message in (
         (404, "Not found"),
         (405, "Method not allowed"),
