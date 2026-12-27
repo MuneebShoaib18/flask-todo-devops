@@ -31,7 +31,7 @@ case $suite in
   playwright)
     python_container "${common_args[@]}" --workdir /usr/src/tests/playwright --ipc host \
       mcr.microsoft.com/playwright/python:v1.66.1-noble sh -ec "
-        $run_tests --screenshot only-on-failure --output /usr/src/reports/playwright"
+        $run_tests --disable-warnings --screenshot only-on-failure --output /usr/src/reports/playwright"
     ;;
   *)
     echo "Unknown suite: $suite (use selenium, pylenium or playwright)" >&2
