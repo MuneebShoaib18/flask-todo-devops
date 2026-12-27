@@ -1,0 +1,12 @@
+# Apply everything with:  kubectl apply -k k8s
+# Kustomize is built into kubectl. It puts every object in one namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: todo
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secret.yaml
+  - database.yaml
+  - backend.yaml
+  - frontend.yaml

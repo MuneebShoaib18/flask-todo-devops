@@ -1,0 +1,10 @@
+# Settings that are not secret. Changing them needs no new image.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  DB_HOST: db
+  DB_PORT: "5432"
+  DB_NAME: todo
+  DB_USER: todo
