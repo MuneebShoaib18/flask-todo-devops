@@ -1,5 +1,5 @@
 # nginx that runs as a normal user (uid 101) and listens on 8080, not 80.
-FROM nginxinc/nginx-unprivileged:1.30-alpine-slim
+FROM nginx/nginx-unprivileged:1.30-alpine-slim
 ENV BACKEND_HOST=backend \
     NGINX_ENVSUBST_FILTER=BACKEND_HOST
 COPY templates/ /etc/nginx/templates/
