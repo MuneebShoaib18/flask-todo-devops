@@ -164,13 +164,22 @@ If SSH or Grafana stops answering, your home IP has probably changed. Repeat the
 
 Delete the `APP_HOST` variable when you destroy the servers, or the deploy job will fail.
 
-**Jenkins** runs the same scripts from the `Jenkinsfile`:
+**Jenkins** runs the same scripts from the `Jenkinsfile`. The quick way needs Java 21 (`sudo apt-get install openjdk-21-jre-headless`). It sets everything up and starts the first build:
+
+```bash
+minikube start --driver=docker
+./scripts/jenkins-up.sh       # then open http://localhost:8082
+```
+
+To install Jenkins as a service instead:
 
 1. Install Jenkins in Ubuntu from <https://www.jenkins.io/doc/book/installing/linux/>, and choose **Install suggested plugins**.
 2. Let it use Docker: `sudo usermod -aG docker jenkins && sudo systemctl restart jenkins`.
 3. Give it a cluster: `sudo -u jenkins -H minikube start --driver=docker`.
 4. In Jenkins: **New Item > Pipeline > Pipeline script from SCM > Git**, paste the repository address and choose branch `main`.
 5. To push images, add a username and password credential with the ID `dockerhub`.
+
+The **Report screenshots** workflow runs the whole project on GitHub's machines and saves pictures of it in the `report-screenshots` branch. Start it with **Actions > Report screenshots > Run workflow**.
 
 ## Module 6: UI tests
 

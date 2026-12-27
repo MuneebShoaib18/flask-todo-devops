@@ -1,0 +1,228 @@
+# Modules 5, 6 and 8: runs on every push and every pull request.
+#
+#   unit-tests ──> sonarqube ───────────────┐
+#        └───────> build ──> trivy ─────────┤
+#                    ├────> ui-tests ───────┼──> push ──> deploy (AWS)
+#                    └────> kubernetes ─────┘
+#
+# If any box fails, everything after it is skipped, so a broken or vulnerable
+# version can never reach Docker Hub or the server.
+name: CI/CD
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch: # adds a "Run workflow" button
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Stop an outdated test run, but never interrupt a deployment.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  DOCKERHUB_USER: ${{ vars.DOCKERHUB_USER || 'local' }}
+  IMAGE_TAG: ${{ github.sha }}
+  # Used only by the temporary containers in this run, never on a real server.
+  DB_PASSWORD: ci-only-password
+  SECRET_KEY: ci-only-key
+
+jobs:
+  unit-tests:
+    name: 1. Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      - run: bash scripts/unit-tests.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: reports/coverage.xml
+
+  sonarqube:
+    name: 2. SonarQube code scan
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage
+          path: reports
+      - run: bash scripts/sonar-scan.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sonarqube-report
+          path: reports/sonar-issues.json
+          if-no-files-found: ignore
+
+  build:
+    name: 3. Build images
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose build
+      # Later jobs run on other machines, so hand them these exact images. What
+      # gets tested is then also what gets pushed and deployed.
+      - run: >
+          docker save "$DOCKERHUB_USER/todo-backend:$IMAGE_TAG"
+          "$DOCKERHUB_USER/todo-frontend:$IMAGE_TAG" | gzip > images.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: images
+          path: images.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  trivy:
+    name: 4. Trivy image scan
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      - uses: actions/download-artifact@v8
+        with:
+          name: images
+      - run: docker load --input images.tar.gz
+      - run: bash scripts/trivy-scan.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: trivy-report
+          path: reports/trivy-*.txt
+          if-no-files-found: ignore
+
+  ui-tests:
+    name: 5. UI tests
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [selenium, pylenium, playwright]
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      - uses: actions/download-artifact@v8
+        with:
+          name: images
+      - run: docker load --input images.tar.gz
+      - run: docker compose up --detach --no-build --wait
+      - run: bash scripts/ui-tests.sh "$SUITE"
+        env:
+          SUITE: ${{ matrix.suite }}
+      - run: docker compose logs
+        if: failure()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-${{ matrix.suite }}
+          path: reports
+          if-no-files-found: ignore
+
+  kubernetes:
+    name: 6. Deploy to Kubernetes (Minikube)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      - uses: actions/download-artifact@v8
+        with:
+          name: images
+      - run: docker load --input images.tar.gz
+      # GitHub's Ubuntu machines come with Minikube and kubectl installed.
+      - run: minikube start --driver=docker
+      - run: bash scripts/k8s-deploy.sh
+      - run: bash scripts/k8s-demo.sh
+      - run: kubectl --namespace todo describe pods
+        if: failure()
+
+  push:
+    name: 7. Push images to Docker Hub
+    needs: [sonarqube, trivy, ui-tests, kubernetes]
+    # Only the main branch publishes, and only once Docker Hub is set up.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DOCKERHUB_USER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: images
+      - run: docker load --input images.tar.gz
+      - uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USER }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - run: |
+          for name in backend frontend; do
+            image="$DOCKERHUB_USER/todo-$name"
+            docker tag "$image:$IMAGE_TAG" "$image:latest"
+            docker push "$image:$IMAGE_TAG"
+            docker push "$image:latest"
+          done
+
+  deploy:
+    name: 8. Deploy to AWS
+    needs: push
+    # Runs only once the server exists and its address is saved in GitHub.
+    if: vars.APP_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: aws-deploy # one deployment at a time
+    environment:
+      name: production
+      url: http://${{ vars.APP_HOST }}
+    env:
+      APP_HOST: ${{ vars.APP_HOST }}
+      SECURITY_GROUP: ${{ vars.APP_SECURITY_GROUP_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+      # SSH is closed to the internet. Open it for this machine only, and close
+      # it again afterwards, even if the deployment fails.
+      - name: Allow SSH from this machine
+        run: |
+          my_ip=$(curl --silent --fail https://checkip.amazonaws.com)
+          echo "RUNNER_CIDR=$my_ip/32" >> "$GITHUB_ENV"
+          aws ec2 authorize-security-group-ingress --group-id "$SECURITY_GROUP" \
+            --protocol tcp --port 22 --cidr "$my_ip/32"
+      - name: Prepare Ansible
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          pipx install --include-deps ansible
+          install -m 600 /dev/null "$RUNNER_TEMP/key"
+          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/key"
+          printf '[app]\n%s ansible_user=ubuntu ansible_ssh_private_key_file=%s\n' \
+            "$APP_HOST" "$RUNNER_TEMP/key" > ansible/inventory.ini
+      - name: Deploy with Ansible
+        working-directory: ansible
+        run: >
+          ansible-playbook site.yml
+          --extra-vars "dockerhub_user=$DOCKERHUB_USER image_tag=$IMAGE_TAG"
+      - name: Check the website from outside
+        run: curl --fail --retry 10 --retry-delay 3 --retry-all-errors "http://$APP_HOST/api/info"
+      - name: Close SSH again
+        if: always() && env.RUNNER_CIDR != ''
+        run: >
+          aws ec2 revoke-security-group-ingress --group-id "$SECURITY_GROUP"
+          --protocol tcp --port 22 --cidr "$RUNNER_CIDR"

@@ -45,6 +45,9 @@ curl --silent --show-error --fail --user "$SONAR_TOKEN:" --output reports/sonar-
 count=$(sed --quiet 's/.*"paging":{[^}]*"total":\([0-9]*\).*/\1/p' reports/sonar-issues.json)
 echo "BLOCKER and CRITICAL issues: ${count:-unknown}"
 if [[ $count != 0 ]]; then
+  # One line per issue: rule, file, line and what is wrong.
+  tr --delete '\n' <reports/sonar-issues.json | sed 's/{"key":/\n&/g' |
+    sed --quiet 's/.*"rule":"\([^"]*\)".*"component":"[^:]*:\([^"]*\)".*"line":\([0-9]*\).*"message":"\([^"]*\)".*/  \1  \2:\3  \4/p'
   echo "FAILED: fix the issues listed at $server/project/issues?id=$project" >&2
   exit 1
 fi

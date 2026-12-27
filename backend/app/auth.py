@@ -3,6 +3,7 @@ import re
 from functools import wraps
 
 from flask import Blueprint, g, jsonify, request, session
+from flask_wtf.csrf import generate_csrf
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -38,6 +39,12 @@ def read_credentials():
         username.strip() if isinstance(username, str) else "",
         password if isinstance(password, str) else "",
     )
+
+
+@auth_bp.get("/csrf")
+def csrf_token():
+    """The token the page sends back in the X-CSRFToken header."""
+    return jsonify(token=generate_csrf())
 
 
 @auth_bp.post("/register")
