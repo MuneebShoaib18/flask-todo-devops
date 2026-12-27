@@ -126,9 +126,9 @@ byId("switch-mode").addEventListener("click", () => {
   setMode(!registering);
 });
 
-byId("auth-form").addEventListener("submit", (event) => {
+byId("auth-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  attempt(async () => {
+  await attempt(async () => {
     const user = await api(registering ? "/register" : "/login", "POST", {
       username: byId("username").value,
       password: byId("password").value,
@@ -137,9 +137,9 @@ byId("auth-form").addEventListener("submit", (event) => {
   });
 });
 
-byId("task-form").addEventListener("submit", (event) => {
+byId("task-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  attempt(async () => {
+  await attempt(async () => {
     await api("/tasks", "POST", { title: byId("task-title").value });
     byId("task-form").reset();
     await refreshTasks();
@@ -166,4 +166,4 @@ async function start() {
   byId("served-by").textContent = info?.served_by ?? "backend unavailable";
 }
 
-start();
+start().catch((error) => showMessage(error.message));
