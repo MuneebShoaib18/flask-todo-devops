@@ -1,0 +1,23 @@
+# SonarQube Community, with its built-in database (fine for a demo).
+name: sonarqube
+
+services:
+  sonarqube:
+    image: sonarqube:26.12.0.136340-community
+    container_name: sonarqube
+    environment:
+      # Skips a kernel check that fails on most laptops and CI machines.
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - data:/opt/sonarqube/data
+      - extensions:/opt/sonarqube/extensions
+
+volumes:
+  data:
+  extensions:
+
+networks:
+  default:
+    name: sonar-net
