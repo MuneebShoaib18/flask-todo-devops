@@ -107,7 +107,7 @@ def visitors(url):
 
     def visit():
         while not stop.is_set():
-            for path in ("/api/info", "/api/me", "/api/tasks", "/api/info"):
+            for path in ("/api/info", "/api/info", "/api/info", "/api/me"):
                 try:
                     urllib.request.urlopen(url + path, timeout=3).close()
                 except (urllib.error.URLError, OSError):
@@ -124,6 +124,11 @@ def visitors(url):
 
 
 def tests(camera):
+    for image in ("python:3.13-slim", "prom/prometheus:v3.16.0",
+                  "selenium/standalone-chrome:4.55.0-20261212",
+                  "mcr.microsoft.com/playwright/python:v1.66.1-noble"):
+        run(f"docker pull --quiet {image}")
+
     command = "./scripts/unit-tests.sh"
     camera.terminal("unit-tests", (command, results(run(f"bash {command}"))))
 
@@ -146,7 +151,6 @@ def tests(camera):
     camera.terminal("metrics", (command, run(command)))
     command = ('docker run --rm -v "$PWD/monitoring/prometheus:/p" --entrypoint promtool '
                "prom/prometheus:v3.16.0 test rules /p/alerts_test.yml")
-    run("docker pull --quiet prom/prometheus:v3.16.0")
     camera.terminal("alert-rules", (command, run(command)))
 
 
@@ -164,7 +168,7 @@ def monitoring(camera):
     wait_for("http://localhost:9090/-/ready")
     wait_for("http://localhost:3000/api/health")
     dashboard = "http://localhost:3000/d/todo-app?kiosk&from=now-6m&to=now&refresh=10s"
-    grafana = camera.page(1440, 1120)
+    grafana = camera.page(1440, 1180)
     grafana.request.post("http://localhost:3000/login",
                          data={"user": "admin", "password": "admin"})
     prometheus = camera.page(1280, 900)
@@ -184,8 +188,11 @@ def kubernetes(camera):
     run("docker compose build")
     run("minikube start --driver=docker")
     run("bash scripts/k8s-deploy.sh")
-    command = "kubectl -n todo get pods,services,pvc"
-    camera.terminal("kubernetes-objects", (command, run(command)))
+    time.sleep(45)  # the pods of the old version need 30 seconds to stop
+    objects = "kubectl -n todo get pods,services"
+    volume = ("kubectl -n todo get pvc -o custom-columns="
+              "VOLUME:.metadata.name,STATUS:.status.phase,SIZE:.status.capacity.storage")
+    camera.terminal("kubernetes-objects", (objects, run(objects)), (volume, run(volume)))
 
     forward = subprocess.Popen(
         ["kubectl", "-n", "todo", "port-forward", "service/frontend", "8081:80"]
@@ -217,7 +224,7 @@ def security(camera):
     shoot(page, "sonarqube-issues", f"{server}/project/issues?id={project}", wait=10)
 
     run("docker compose build")
-    command = ("bash scripts/trivy-scan.sh 2>&1 | grep -E '^(===|Total|FAILED)|scan/.*│'; "
+    command = ("bash scripts/trivy-scan.sh 2>&1 | grep -E '^(=== |Total|FAILED)|scan/.*│'; "
                'echo "exit code: ${PIPESTATUS[0]}"')
     camera.terminal("trivy", (command, run(command)))
 
