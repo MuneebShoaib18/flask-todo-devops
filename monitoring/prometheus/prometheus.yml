@@ -1,0 +1,17 @@
+global:
+  scrape_interval: 10s # how often to collect metrics
+  evaluation_interval: 10s # how often to check the alert rules
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  # The addresses are in targets/app.yml: container names on a laptop, and the
+  # app server's private IP on AWS (written by Ansible).
+  - job_name: app
+    file_sd_configs:
+      - files: [targets/*.yml]
+
+  - job_name: prometheus
+    static_configs:
+      - targets: [localhost:9090]

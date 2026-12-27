@@ -1,0 +1,29 @@
+# Exporters turn the state of a machine into numbers Prometheus can read, so
+# they run next to the app. On AWS that is the app server.
+name: exporters
+
+services:
+  # CPU, memory and disk of the machine.
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    command: ["--path.rootfs=/host"]
+    pid: host
+    volumes:
+      - /:/host:ro
+    ports:
+      - "${METRICS_BIND:-127.0.0.1}:9100:9100"
+    restart: unless-stopped
+
+  # CPU and memory of each container.
+  cadvisor:
+    image: ghcr.io/google/cadvisor:0.61.1
+    command: ["--docker_only=true", "--housekeeping_interval=10s"]
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    ports:
+      - "${METRICS_BIND:-127.0.0.1}:8081:8080"
+    restart: unless-stopped

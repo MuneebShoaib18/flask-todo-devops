@@ -1,0 +1,10 @@
+# Laptop only: puts Prometheus on the app's network, so it can reach "backend".
+name: monitoring
+
+services:
+  prometheus:
+    networks: [default, todo-net]
+
+networks:
+  todo-net:
+    external: true

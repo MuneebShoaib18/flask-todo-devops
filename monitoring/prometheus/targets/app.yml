@@ -1,0 +1,7 @@
+# Laptop addresses. On AWS, Ansible writes its own version of this file.
+- targets: ["backend:5000"]
+  labels: { job: backend }
+- targets: ["node-exporter:9100"]
+  labels: { job: node }
+- targets: ["cadvisor:8080"]
+  labels: { job: cadvisor }

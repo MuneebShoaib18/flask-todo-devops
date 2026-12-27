@@ -1,0 +1,55 @@
+# Proves the alert rules fire when they should:
+#   docker run --rm -v "$PWD/monitoring/prometheus:/p" --entrypoint promtool \
+#     prom/prometheus:v3.16.0 test rules /p/alerts_test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 10s
+tests:
+  - interval: 10s
+    input_series:
+      - series: 'up{job="backend", instance="backend:5000"}'
+        values: "1x5 0x20"
+    alert_rule_test:
+      - eval_time: 40s # still up
+        alertname: AppDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: AppDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: backend
+              instance: backend:5000
+            exp_annotations:
+              summary: The To-Do backend is down
+              description: Prometheus has not reached backend:5000 for 30 seconds.
+
+  - interval: 10s
+    input_series:
+      - series: 'todo_http_requests_total{status="200"}'
+        values: "0+90x60"
+      - series: 'todo_http_requests_total{status="500"}'
+        values: "0+10x60"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: More than 5% of requests are failing
+              description: 10% of requests returned a server error.
+
+  - interval: 10s
+    input_series:
+      - series: 'node_cpu_seconds_total{instance="server", mode="idle", cpu="0"}'
+        values: "0+1x60"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HighCPU
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: server
+            exp_annotations:
+              summary: High CPU use
+              description: CPU use on server is 90%.
