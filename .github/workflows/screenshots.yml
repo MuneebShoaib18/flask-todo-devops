@@ -1,0 +1,68 @@
+# Runs the whole project on GitHub's machines and takes the pictures for the
+# report. They are saved in the "report-screenshots" branch.
+name: Report screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/report-screenshots]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: report-screenshots
+  cancel-in-progress: true
+
+jobs:
+  take:
+    name: Take pictures
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tests, monitoring, kubernetes, security, jenkins]
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      - name: Install Playwright
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet playwright==1.66.1
+          "$RUNNER_TEMP/venv/bin/playwright" install --with-deps chromium
+      - name: Run the project and take the pictures
+        run: |
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"   # for Jenkins
+          "$RUNNER_TEMP/venv/bin/python" scripts/report_screenshots.py "$PART"
+        env:
+          PART: ${{ matrix.part }}
+          JENKINS_BRANCH: ${{ github.ref_name }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-${{ matrix.part }}
+          path: reports/pictures
+
+  save:
+    name: Save pictures
+    needs: take
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/pictures
+          merge-multiple: true
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan report-screenshots
+          cp "$RUNNER_TEMP"/pictures/*.png .
+          git add -- *.png
+          git commit --quiet --message "Pictures from run $GITHUB_RUN_ID"
+          git push --force origin report-screenshots
