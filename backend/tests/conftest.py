@@ -12,6 +12,8 @@ def app():
             "TESTING": True,
             "SECRET_KEY": "unit-tests-only",
             "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+            # test_csrf.py turns this back on.
+            "WTF_CSRF_ENABLED": False,
         }
     )
     with app.app_context():
