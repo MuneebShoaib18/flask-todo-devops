@@ -5,11 +5,15 @@ let registering = false;
 
 /** Call the backend API. Throws an Error with a readable message on failure. */
 async function api(path, method = "GET", body = undefined) {
+  const headers = body ? { "Content-Type": "application/json" } : {};
+  if (method !== "GET") {
+    headers["X-CSRFToken"] = (await api("/csrf")).token;
+  }
   let response;
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : {},
+      headers,
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
