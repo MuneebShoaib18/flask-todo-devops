@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 580" font-family="Segoe UI, Arial, sans-serif">
+<title>Architecture: code goes from GitHub through CI/CD checks to Docker Hub, then to an AWS app server that a separate monitoring server watches</title>
+<defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#37474f"/></marker></defs>
+<style>.n{fill:#fff;stroke:#37474f;stroke-width:1.4}.g{fill:#f1f5f4;stroke:#b4c2bd;stroke-width:1.2}.g2{fill:#e2ece8;stroke:#8fa59d;stroke-width:1.2}.t{font-size:15px;font-weight:600;fill:#17211e;text-anchor:middle}.s{font-size:12.5px;fill:#4a5a54;text-anchor:middle}.gt{font-size:14px;font-weight:600;fill:#1f5c4d}.l{font-size:12.5px;fill:#37474f}.a{fill:none;stroke:#37474f;stroke-width:1.5}.d{fill:none;stroke:#37474f;stroke-width:1.5;stroke-dasharray:5 4}</style>
+<rect width="1000" height="580" fill="#fff"/>
+<rect class="g" x="250" y="20" width="480" height="250" rx="10"/><text class="gt" x="264" y="42">CI/CD: GitHub Actions or Jenkins</text>
+<rect class="g" x="180" y="310" width="800" height="250" rx="10"/><text class="gt" x="194" y="332">AWS: created by Terraform, set up by Ansible</text>
+<rect class="g2" x="200" y="350" width="470" height="190" rx="10"/><text class="gt" x="214" y="372">App server (Docker Compose)</text>
+<rect class="g2" x="720" y="350" width="240" height="190" rx="10"/><text class="gt" x="734" y="372">Monitoring server</text>
+<rect class="n" x="20" y="60" width="150" height="46" rx="6"/>
+<text class="t" x="95.0" y="79.0">Developer</text><text class="s" x="95.0" y="97.0">writes code</text>
+<rect class="n" x="20" y="170" width="150" height="46" rx="6"/>
+<text class="t" x="95.0" y="189.0">GitHub</text><text class="s" x="95.0" y="207.0">code, pull requests</text>
+<path class="a" d="M95,106 L95,170" marker-end="url(#h)"/>
+<text class="l" x="104" y="142" text-anchor="start">push</text>
+<rect class="n" x="270" y="125" width="120" height="46" rx="6"/>
+<text class="t" x="330.0" y="153.0">Unit tests</text>
+<path class="a" d="M170,193 L220,193 L220,148 L270,148" marker-end="url(#h)"/>
+<rect class="n" x="425" y="60" width="130" height="46" rx="6"/>
+<text class="t" x="490.0" y="79.0">SonarQube</text><text class="s" x="490.0" y="97.0">code scan</text>
+<rect class="n" x="425" y="170" width="130" height="46" rx="6"/>
+<text class="t" x="490.0" y="198.0">Build images</text>
+<path class="a" d="M390,140 L407,140 L407,83 L425,83" marker-end="url(#h)"/>
+<path class="a" d="M390,156 L407,156 L407,193 L425,193" marker-end="url(#h)"/>
+<rect class="n" x="590" y="110" width="125" height="40" rx="6"/>
+<text class="t" x="652.5" y="135.0">Trivy scan</text>
+<rect class="n" x="590" y="162" width="125" height="40" rx="6"/>
+<text class="t" x="652.5" y="187.0">UI tests</text>
+<rect class="n" x="590" y="214" width="125" height="40" rx="6"/>
+<text class="t" x="652.5" y="239.0">Minikube</text>
+<path class="a" d="M555,193 L573,193 L573,130 L590,130" marker-end="url(#h)"/>
+<path class="a" d="M573,182 L590,182" marker-end="url(#h)"/>
+<path class="a" d="M573,193 L573,234 L590,234" marker-end="url(#h)"/>
+<rect class="n" x="810" y="125" width="150" height="56" rx="6"/>
+<text class="t" x="885.0" y="149.0">Docker Hub</text><text class="s" x="885.0" y="167.0">tested images</text>
+<path class="a" d="M730,153 L810,153" marker-end="url(#h)"/>
+<text class="l" x="770" y="145" text-anchor="middle">all pass</text>
+<path class="a" d="M885,181 L885,290 L600,290 L600,350" marker-end="url(#h)"/>
+<text class="l" x="742" y="284" text-anchor="middle">deploy with Ansible</text>
+<rect class="n" x="20" y="420" width="100" height="46" rx="6"/>
+<text class="t" x="70.0" y="439.0">User</text><text class="s" x="70.0" y="457.0">browser</text>
+<rect class="n" x="220" y="420" width="120" height="46" rx="6"/>
+<text class="t" x="280.0" y="439.0">Frontend</text><text class="s" x="280.0" y="457.0">nginx</text>
+<rect class="n" x="375" y="420" width="120" height="46" rx="6"/>
+<text class="t" x="435.0" y="439.0">Backend</text><text class="s" x="435.0" y="457.0">Flask</text>
+<rect class="n" x="530" y="420" width="120" height="46" rx="6"/>
+<text class="t" x="590.0" y="439.0">Database</text><text class="s" x="590.0" y="457.0">PostgreSQL</text>
+<path class="a" d="M120,443 L220,443" marker-end="url(#h)"/>
+<text class="l" x="149" y="436" text-anchor="middle">port 80</text>
+<path class="a" d="M340,443 L375,443" marker-end="url(#h)"/>
+<path class="a" d="M495,443 L530,443" marker-end="url(#h)"/>
+<rect class="n" x="740" y="385" width="200" height="46" rx="6"/>
+<text class="t" x="840.0" y="404.0">Grafana</text><text class="s" x="840.0" y="422.0">dashboards</text>
+<rect class="n" x="740" y="475" width="200" height="46" rx="6"/>
+<text class="t" x="840.0" y="494.0">Prometheus</text><text class="s" x="840.0" y="512.0">metrics and alerts</text>
+<path class="a" d="M840,431 L840,475" marker-end="url(#h)"/>
+<text class="l" x="850" y="458" text-anchor="start">queries</text>
+<path class="d" d="M740,498 L435,498 L435,466" marker-end="url(#h)"/>
+<text class="l" x="590" y="515" text-anchor="middle">reads metrics</text>
+</svg>

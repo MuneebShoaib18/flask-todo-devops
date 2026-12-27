@@ -1,0 +1,2 @@
+# Lets shellcheck follow "source common.sh"
+source-path=SCRIPTDIR
