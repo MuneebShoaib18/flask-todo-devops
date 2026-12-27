@@ -1,0 +1,40 @@
+- name: Install basic packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - python3-debian # lets Ansible manage the Docker package source
+      - unattended-upgrades # installs security updates by itself
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the deploy user, without a password
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    shell: /bin/bash
+    password_lock: true
+
+# A t3.micro has only 1 GB of memory. Swap stops it from killing containers
+# during short peaks.
+- name: Create the swap file, readable by root only
+  ansible.builtin.shell:
+    cmd: "umask 077 && dd if=/dev/zero of=/swapfile bs=1M count={{ swap_mb }} && mkswap /swapfile"
+    creates: /swapfile
+
+- name: Turn swap on after every restart
+  ansible.posix.mount:
+    path: none
+    src: /swapfile
+    fstype: swap
+    opts: sw
+    state: present
+
+- name: Check which swap is active
+  ansible.builtin.command: swapon --show=NAME --noheadings
+  register: common_active_swap
+  changed_when: false
+
+- name: Turn swap on now
+  ansible.builtin.command: swapon /swapfile
+  when: "'/swapfile' not in common_active_swap.stdout"
+  changed_when: true

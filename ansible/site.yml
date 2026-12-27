@@ -1,0 +1,31 @@
+# Module 4: turns empty Ubuntu servers into running ones. Safe to run again:
+# steps that are already done report "ok" and change nothing.
+- name: Prepare every server
+  hosts: all
+  become: true
+  pre_tasks:
+    - name: Wait until a new server accepts SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 180
+      become: false
+    - name: Wait for Ubuntu's own first-boot setup to finish
+      ansible.builtin.command: cloud-init status --wait
+      register: cloud_init
+      changed_when: false
+      # 2 means "finished, with a harmless warning".
+      failed_when: cloud_init.rc not in [0, 2]
+  roles:
+    - common
+    - docker
+
+- name: Deploy the To-Do application
+  hosts: app
+  become: true
+  roles:
+    - app
+
+- name: Deploy Prometheus and Grafana
+  hosts: monitoring
+  become: true
+  roles:
+    - monitoring

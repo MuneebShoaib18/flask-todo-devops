@@ -1,0 +1,10 @@
+# Terraform writes the real inventory.ini. This only shows what it looks like.
+[app]
+203.0.113.10 private_ip=10.20.1.10
+
+[monitoring]
+203.0.113.20 private_ip=10.20.1.20
+
+[all:vars]
+ansible_user=ubuntu
+ansible_ssh_private_key_file=~/.ssh/todo_key

@@ -1,0 +1,9 @@
+# Set these on the command line:
+#   ansible-playbook site.yml -e dockerhub_user=YOUR_NAME
+#   ansible-playbook site.yml -e dockerhub_user=YOUR_NAME -e image_tag=abc123
+image_tag: latest
+
+deploy_user: deploy
+app_dir: /opt/todo
+monitoring_dir: /opt/monitoring
+swap_mb: 1024

@@ -1,0 +1,72 @@
+- name: Check that we know whose images to run
+  ansible.builtin.assert:
+    that: dockerhub_user is defined and dockerhub_user | length > 0
+    fail_msg: "Add your Docker Hub name: -e dockerhub_user=YOUR_NAME"
+
+- name: Create the application folder
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0750"
+
+# Made on the server, only once. The values never exist on your laptop or in
+# GitHub, and a second run keeps them, so the database password stays valid.
+- name: Generate the database password and session key
+  ansible.builtin.shell:
+    cmd: |
+      umask 077
+      printf 'DB_PASSWORD=%s\nSECRET_KEY=%s\n' \
+        "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" > secrets.env
+    chdir: "{{ app_dir }}"
+    creates: "{{ app_dir }}/secrets.env"
+
+- name: Copy the Compose files
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ app_dir }}/{{ item.dest }}"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0640"
+  loop:
+    - { src: "{{ playbook_dir }}/../docker-compose.yml", dest: docker-compose.yml }
+    - { src: "{{ playbook_dir }}/../monitoring/docker-compose.exporters.yml", dest: docker-compose.exporters.yml }
+
+- name: Write the settings for this server
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_dir }}/.env"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0640"
+
+- name: Download the images and start the three tiers
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_dir }}"
+    files: [docker-compose.yml]
+    env_files: [.env, secrets.env]
+    pull: always
+    build: never
+    wait: true
+    wait_timeout: 180
+
+- name: Start the exporters that report this server's health
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_dir }}"
+    files: [docker-compose.exporters.yml]
+    env_files: [.env]
+
+- name: Check that the website answers
+  ansible.builtin.uri:
+    url: http://localhost/api/info
+    return_content: true
+  register: app_website
+  retries: 10
+  delay: 3
+  until: app_website.status == 200
+
+- name: Remove images unused for three days, so the disk does not fill up
+  ansible.builtin.command: docker image prune --all --force --filter until=72h
+  register: app_prune
+  changed_when: "'Total reclaimed space: 0B' not in app_prune.stdout"

@@ -1,0 +1,61 @@
+- name: Create the monitoring folders
+  ansible.builtin.file:
+    path: "{{ monitoring_dir }}/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: ["", prometheus, prometheus/targets, grafana]
+
+- name: Copy the Prometheus and Grafana configuration
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../monitoring/{{ item }}"
+    dest: "{{ monitoring_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+  loop:
+    - docker-compose.yml
+    - prometheus/prometheus.yml
+    - prometheus/alerts.yml
+    - grafana/
+  register: monitoring_config
+
+- name: Tell Prometheus where the app server is
+  ansible.builtin.template:
+    src: targets.yml.j2
+    dest: "{{ monitoring_dir }}/prometheus/targets/app.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Generate the Grafana admin password
+  ansible.builtin.shell:
+    cmd: |
+      umask 077
+      printf 'GRAFANA_PASSWORD=%s\nMONITORING_BIND=0.0.0.0\n' "$(openssl rand -hex 12)" > .env
+    chdir: "{{ monitoring_dir }}"
+    creates: "{{ monitoring_dir }}/.env"
+
+- name: Start Prometheus and Grafana
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    recreate: "{{ 'always' if monitoring_config.changed else 'auto' }}"
+
+- name: Check that Prometheus and Grafana answer
+  ansible.builtin.uri:
+    url: "{{ item }}"
+  loop:
+    - http://localhost:9090/-/ready
+    - http://localhost:3000/api/health
+  register: monitoring_health
+  retries: 30
+  delay: 3
+  until: monitoring_health.status == 200
+
+- name: Say how to log in
+  ansible.builtin.debug:
+    msg:
+      - "Grafana: http://{{ inventory_hostname }}:3000 (user: admin)"
+      - "Password: ssh to this server and run: sudo cat {{ monitoring_dir }}/.env"

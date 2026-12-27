@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars and put your own address here.
+# Find it with:  curl https://checkip.amazonaws.com
+admin_cidr = "203.0.113.7/32"
+
+# Optional:
+# region                   = "ap-south-1"
+# instance_type            = "t3.micro"
+# create_monitoring_server = false
