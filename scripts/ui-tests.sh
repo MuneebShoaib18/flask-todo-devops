@@ -8,11 +8,11 @@ source "$(dirname "$0")/common.sh"
 
 suite=${1:-selenium}
 common_args=(--network todo-net --env BASE_URL=http://frontend:8080)
-# shellcheck disable=SC2016
+# "--break-system-packages" is safe here: the container is deleted afterwards.
 run_tests='
-  python3 -m venv --system-site-packages /tmp/venv
-  /tmp/venv/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
-  /tmp/venv/bin/python -m pytest -p no:cacheprovider'
+  python3 -m pip install --user --break-system-packages --quiet \
+    --disable-pip-version-check --no-warn-script-location -r requirements.txt
+  python3 -m pytest -p no:cacheprovider'
 
 case $suite in
   selenium | pylenium)
