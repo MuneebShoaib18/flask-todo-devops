@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>To-Do</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>To-Do</h1>
+      <div id="account" hidden>
+        <span id="current-user"></span>
+        <button id="logout" type="button" class="quiet">Log out</button>
+      </div>
+    </header>
+
+    <p id="message" role="alert" hidden></p>
+
+    <section id="auth-view" hidden>
+      <h2 id="auth-title">Log in</h2>
+      <form id="auth-form" novalidate>
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" maxlength="30" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <p id="auth-hint" class="hint" hidden>Use at least 8 characters.</p>
+        <button id="auth-submit" type="submit">Log in</button>
+      </form>
+      <p class="switch">
+        <span id="switch-text">New here?</span>
+        <button id="switch-mode" type="button" class="link">Create an account</button>
+      </p>
+    </section>
+
+    <section id="tasks-view" hidden>
+      <form id="task-form">
+        <label for="task-title">New task</label>
+        <div class="row">
+          <input id="task-title" name="title" maxlength="200" autocomplete="off" required>
+          <button id="add-task" type="submit">Add task</button>
+        </div>
+      </form>
+      <p id="summary" class="hint"></p>
+      <ul id="task-list"></ul>
+    </section>
+
+    <footer>Served by <code id="served-by">…</code></footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
