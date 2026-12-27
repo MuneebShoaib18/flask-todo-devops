@@ -1,0 +1,4 @@
+# Keep Linux line endings even when Git runs on Windows. A shell script with
+# Windows line endings fails inside a container with "not found".
+* text=auto eol=lf
+*.png binary
