@@ -11,12 +11,7 @@ output "prometheus" {
   value = try("http://${aws_instance.server["monitoring"].public_ip}:9090", "no monitoring server")
 }
 
-output "app_public_ip" {
-  description = "Save as the GitHub variable APP_HOST."
-  value       = aws_instance.server["app"].public_ip
-}
-
-output "app_security_group_id" {
-  description = "Save as the GitHub variable APP_SECURITY_GROUP_ID."
-  value       = aws_security_group.app.id
+output "deploy_role" {
+  description = "Save as the GitHub variable AWS_DEPLOY_ROLE."
+  value       = try(aws_iam_role.github_deploy[0].arn, "none: github_repository is not set")
 }

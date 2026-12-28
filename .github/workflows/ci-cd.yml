@@ -6,7 +6,7 @@
 #                    └────> kubernetes ─────┘
 #
 # If any box fails, everything after it is skipped, so a broken or vulnerable
-# version can never reach Docker Hub or the server.
+# version can never reach the image registry or the server.
 name: CI/CD
 
 on:
@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
-  DOCKERHUB_USER: ${{ vars.DOCKERHUB_USER || 'local' }}
+  DOCKERHUB_USER: local # only names the images inside this run
   IMAGE_TAG: ${{ github.sha }}
   # Used only by the temporary containers in this run, never on a real server.
   DB_PASSWORD: ci-only-password
@@ -153,25 +153,33 @@ jobs:
         if: failure()
 
   push:
-    name: 7. Push images to Docker Hub
+    name: 7. Push images
     needs: [sonarqube, trivy, ui-tests, kubernetes]
-    # Only the main branch publishes, and only once Docker Hub is set up.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DOCKERHUB_USER != ''
+    # Only the main branch publishes.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: images
       - run: docker load --input images.tar.gz
+      # GitHub's own registry accepts the token that every run gets, so no
+      # password has to be stored anywhere.
       - uses: docker/login-action@v4
         with:
-          username: ${{ vars.DOCKERHUB_USER }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
       - run: |
+          owner=${GITHUB_REPOSITORY_OWNER,,} # image names must be lowercase
           for name in backend frontend; do
-            image="$DOCKERHUB_USER/todo-$name"
-            docker tag "$image:$IMAGE_TAG" "$image:latest"
+            image="ghcr.io/$owner/todo-$name"
+            docker tag "local/todo-$name:$IMAGE_TAG" "$image:$IMAGE_TAG"
+            docker tag "local/todo-$name:$IMAGE_TAG" "$image:latest"
             docker push "$image:$IMAGE_TAG"
             docker push "$image:latest"
           done
@@ -179,24 +187,37 @@ jobs:
   deploy:
     name: 8. Deploy to AWS
     needs: push
-    # Runs only once the server exists and its address is saved in GitHub.
-    if: vars.APP_HOST != ''
+    # Runs only once Terraform has created the server and the role.
+    if: vars.AWS_DEPLOY_ROLE != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency: aws-deploy # one deployment at a time
-    environment:
-      name: production
-      url: http://${{ vars.APP_HOST }}
-    env:
-      APP_HOST: ${{ vars.APP_HOST }}
-      SECURITY_GROUP: ${{ vars.APP_SECURITY_GROUP_ID }}
+    permissions:
+      contents: read
+      id-token: write # proves to AWS which repository and branch this is
+      packages: read
     steps:
       - uses: actions/checkout@v7
+      # No AWS key is stored on GitHub. This gets a pass that lasts one hour.
       - uses: aws-actions/configure-aws-credentials@v6
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+      - name: Find the app server
+        run: |
+          server=$(aws ec2 describe-instances --output text \
+            --filters Name=tag:Name,Values=todo-app Name=instance-state-name,Values=running \
+            --query 'Reservations[].Instances[].[InstanceId,PublicIpAddress,SecurityGroups[0].GroupId]')
+          read -r id address firewall <<< "$server"
+          if [[ -z $firewall ]]; then
+            echo "The app server is not running. Create it with Terraform first." >&2
+            exit 1
+          fi
+          {
+            echo "INSTANCE_ID=$id"
+            echo "APP_HOST=$address"
+            echo "SECURITY_GROUP=$firewall"
+          } >> "$GITHUB_ENV"
       # SSH is closed to the internet. Open it for this machine only, and close
       # it again afterwards, even if the deployment fails.
       - name: Allow SSH from this machine
@@ -206,19 +227,23 @@ jobs:
           aws ec2 authorize-security-group-ingress --group-id "$SECURITY_GROUP" \
             --protocol tcp --port 22 --cidr "$my_ip/32"
       - name: Prepare Ansible
-        env:
-          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: |
           pipx install --include-deps ansible
-          install -m 600 /dev/null "$RUNNER_TEMP/key"
-          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/key"
           printf '[app]\n%s ansible_user=ubuntu ansible_ssh_private_key_file=%s\n' \
             "$APP_HOST" "$RUNNER_TEMP/key" > ansible/inventory.ini
       - name: Deploy with Ansible
         working-directory: ansible
-        run: >
-          ansible-playbook site.yml
-          --extra-vars "dockerhub_user=$DOCKERHUB_USER image_tag=$IMAGE_TAG"
+        env:
+          # The server accepts the key below for 60 seconds only, so keep that
+          # first connection open and use it for every step.
+          ANSIBLE_SSH_ARGS: -o StrictHostKeyChecking=accept-new -o ControlMaster=auto -o ControlPersist=15m
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/key"
+          aws ec2-instance-connect send-ssh-public-key --instance-id "$INSTANCE_ID" \
+            --instance-os-user ubuntu --ssh-public-key "file://$RUNNER_TEMP/key.pub"
+          ansible-playbook site.yml \
+            --extra-vars "dockerhub_user=ghcr.io/${GITHUB_REPOSITORY_OWNER,,} image_tag=$IMAGE_TAG"
       - name: Check the website from outside
         run: curl --fail --retry 10 --retry-delay 3 --retry-all-errors "http://$APP_HOST/api/info"
       - name: Close SSH again
