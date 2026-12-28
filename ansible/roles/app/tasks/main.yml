@@ -41,6 +41,15 @@
     group: "{{ deploy_user }}"
     mode: "0640"
 
+# Only the pipeline sets this token. It stops working when the run ends.
+- name: Sign in to GitHub's image registry
+  ansible.builtin.command:
+    cmd: docker login ghcr.io --username pipeline --password-stdin
+    stdin: "{{ lookup('ansible.builtin.env', 'REGISTRY_TOKEN') }}"
+  when: lookup('ansible.builtin.env', 'REGISTRY_TOKEN') | length > 0
+  changed_when: false
+  no_log: true
+
 - name: Download the images and start the three tiers
   community.docker.docker_compose_v2:
     project_src: "{{ app_dir }}"
@@ -50,6 +59,11 @@
     build: never
     wait: true
     wait_timeout: 180
+
+- name: Sign out of the image registry again
+  ansible.builtin.command: docker logout ghcr.io
+  when: lookup('ansible.builtin.env', 'REGISTRY_TOKEN') | length > 0
+  changed_when: false
 
 - name: Start the exporters that report this server's health
   community.docker.docker_compose_v2:
