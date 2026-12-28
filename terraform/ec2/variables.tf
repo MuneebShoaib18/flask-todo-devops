@@ -32,6 +32,12 @@ variable "create_monitoring_server" {
   default     = true
 }
 
+variable "github_repository" {
+  description = "Lets this repository's pipeline deploy. Format: OWNER@OWNER_ID/REPOSITORY@REPOSITORY_ID. The README shows how to find the numbers. Empty: no access."
+  type        = string
+  default     = ""
+}
+
 variable "project" {
   description = "Name used on every resource."
   type        = string
