@@ -118,6 +118,8 @@ aws configure                 # region: ap-south-1
 aws sts get-caller-identity   # shows the user you just made
 ```
 
+Or skip the keys: open **CloudShell** in the AWS Console. It is a terminal that is already signed in. Install Terraform and Ansible in it, clone this repository and carry on below.
+
 **2. Create the servers.** This uses Free Tier credit, or costs money if you have none.
 
 ```bash
@@ -156,13 +158,18 @@ If SSH or Grafana stops answering, your home IP has probably changed. Repeat the
 | --- | --- | --- |
 | Variable | `DOCKERHUB_USER` | your Docker Hub name |
 | Secret | `DOCKERHUB_TOKEN` | a Docker Hub access token with read and write access |
-| Variable | `APP_HOST` | `terraform output -raw app_public_ip` |
-| Variable | `APP_SECURITY_GROUP_ID` | `terraform output -raw app_security_group_id` |
-| Variable | `AWS_REGION` | `ap-south-1` |
-| Secret | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | the key from Module 4 |
-| Secret | `SSH_PRIVATE_KEY` | everything in `~/.ssh/todo_key` |
+| Variable | `AWS_DEPLOY_ROLE` | `terraform output -raw deploy_role` (see below) |
 
-Delete the `APP_HOST` variable when you destroy the servers, or the deploy job will fail.
+No AWS key and no SSH key is stored on GitHub. The pipeline proves to AWS that it runs on the `main` branch of this repository, and gets a pass for one hour. Terraform sets this up if you tell it which repository to trust:
+
+```bash
+cd terraform/ec2
+curl -s https://api.github.com/repos/OWNER/REPOSITORY |
+  jq -r '"github_repository = \"\(.owner.login)@\(.owner.id)/\(.name)@\(.id)\""' >> terraform.tfvars
+terraform apply
+```
+
+Delete the `AWS_DEPLOY_ROLE` variable when you destroy the servers, or the deploy job will fail.
 
 **Jenkins** runs the same scripts from the `Jenkinsfile`. The quick way needs Java 21 (`sudo apt-get install openjdk-21-jre-headless`). It sets everything up and starts the first build:
 
