@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 580" font-family="Segoe UI, Arial, sans-serif">
-<title>Architecture: code goes from GitHub through CI/CD checks to Docker Hub, then to an AWS app server that a separate monitoring server watches</title>
+<title>Architecture: code goes from GitHub through CI/CD checks to an image registry, then to an AWS app server that a separate monitoring server watches</title>
 <defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#37474f"/></marker></defs>
 <style>.n{fill:#fff;stroke:#37474f;stroke-width:1.4}.g{fill:#f1f5f4;stroke:#b4c2bd;stroke-width:1.2}.g2{fill:#e2ece8;stroke:#8fa59d;stroke-width:1.2}.t{font-size:15px;font-weight:600;fill:#17211e;text-anchor:middle}.s{font-size:12.5px;fill:#4a5a54;text-anchor:middle}.gt{font-size:14px;font-weight:600;fill:#1f5c4d}.l{font-size:12.5px;fill:#37474f}.a{fill:none;stroke:#37474f;stroke-width:1.5}.d{fill:none;stroke:#37474f;stroke-width:1.5;stroke-dasharray:5 4}</style>
 <rect width="1000" height="580" fill="#fff"/>
@@ -32,7 +32,7 @@
 <path class="a" d="M573,182 L590,182" marker-end="url(#h)"/>
 <path class="a" d="M573,193 L573,234 L590,234" marker-end="url(#h)"/>
 <rect class="n" x="810" y="125" width="150" height="56" rx="6"/>
-<text class="t" x="885.0" y="149.0">Docker Hub</text><text class="s" x="885.0" y="167.0">tested images</text>
+<text class="t" x="885.0" y="149.0">Image registry</text><text class="s" x="885.0" y="167.0">tested images</text>
 <path class="a" d="M730,153 L810,153" marker-end="url(#h)"/>
 <text class="l" x="770" y="145" text-anchor="middle">all pass</text>
 <path class="a" d="M885,181 L885,290 L600,290 L600,350" marker-end="url(#h)"/>
