@@ -152,15 +152,11 @@ If SSH or Grafana stops answering, your home IP has probably changed. Repeat the
 
 ## Module 5: CI/CD
 
-**GitHub Actions** starts by itself on every push and pull request. Tests, scans and the Minikube deployment need no settings. To also push and deploy, add these in **Settings > Secrets and variables > Actions**:
+**GitHub Actions** starts by itself on every push and pull request. Tests, scans and the Minikube deployment need no settings. On `main`, it also publishes the tested images in GitHub's own image registry (`ghcr.io`), with the token GitHub gives to every run.
 
-| Kind | Name | Value |
-| --- | --- | --- |
-| Variable | `DOCKERHUB_USER` | your Docker Hub name |
-| Secret | `DOCKERHUB_TOKEN` | a Docker Hub access token with read and write access |
-| Variable | `AWS_DEPLOY_ROLE` | `terraform output -raw deploy_role` (see below) |
+To also deploy to AWS, add one variable in **Settings > Secrets and variables > Actions**: `AWS_DEPLOY_ROLE`, with the value from `terraform output -raw deploy_role`.
 
-No AWS key and no SSH key is stored on GitHub. The pipeline proves to AWS that it runs on the `main` branch of this repository, and gets a pass for one hour. Terraform sets this up if you tell it which repository to trust:
+No password, AWS key or SSH key is stored on GitHub. The pipeline proves to AWS that it runs on the `main` branch of this repository, and gets a pass for one hour. Terraform sets this up if you tell it which repository to trust:
 
 ```bash
 cd terraform/ec2
